@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>תמלול לייב בעברית</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1f2430;
+    --muted: #8a91a3;
+    --accent: #2563eb;
+    --accent-dark: #1e4fc4;
+    --danger: #dc2626;
+    --green: #16a34a;
+    --border: #e3e7f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Arial Hebrew", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+  }
+  .app {
+    width: 100%;
+    max-width: 760px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  header {
+    text-align: center;
+    padding: 8px 0 0;
+  }
+  header h1 { margin: 0; font-size: 1.5rem; }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  button {
+    font-family: inherit;
+    font-size: 1rem;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 20px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background .15s, transform .05s;
+  }
+  button:active { transform: scale(0.97); }
+
+  #btnMain {
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.15rem;
+    font-weight: 600;
+    padding: 14px 34px;
+    box-shadow: 0 4px 14px rgba(37,99,235,.35);
+  }
+  #btnMain:hover { background: var(--accent-dark); }
+  #btnMain.listening {
+    background: var(--danger);
+    box-shadow: 0 4px 14px rgba(220,38,38,.35);
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(220,38,38,.45); }
+    70%  { box-shadow: 0 0 0 14px rgba(220,38,38,0); }
+    100% { box-shadow: 0 0 0 0 rgba(220,38,38,0); }
+  }
+
+  .secondary {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .secondary:hover { background: #eef1f8; }
+
+  .status {
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--muted);
+    min-height: 1.3em;
+  }
+  .status.rec { color: var(--danger); font-weight: 600; }
+
+  .transcript-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 20px;
+    min-height: 300px;
+    box-shadow: 0 2px 10px rgba(30,40,70,.06);
+  }
+  #transcript {
+    outline: none;
+    font-size: 1.15rem;
+    line-height: 1.9;
+    min-height: 260px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  #transcript:empty::before {
+    content: "התמלול יופיע כאן... לחצו על ▶ התחל האזנה ופשוט דברו.";
+    color: var(--muted);
+  }
+  .interim { color: var(--muted); }
+
+  .hint {
+    background: #fffbe8;
+    border: 1px solid #f2e4a2;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 0.88rem;
+    line-height: 1.7;
+    color: #6b5d1f;
+  }
+  .hint b { color: #4d420f; }
+  details summary { cursor: pointer; font-weight: 600; }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 50%;
+    transform: translateX(50%);
+    background: var(--green);
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s;
+  }
+  .toast.show { opacity: 1; }
+
+  .error {
+    background: #fdecec;
+    border: 1px solid #f5b8b8;
+    color: #8c1c1c;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 0.92rem;
+    display: none;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🎙️ תמלול לייב בעברית</h1>
+    <p>מאזין ומתמלל בזמן אמת — בלי הקלטה, בלי קבצים</p>
+  </header>
+
+  <div class="controls">
+    <button id="btnMain" onclick="toggle()">▶ התחל האזנה</button>
+    <button class="secondary" onclick="copyText()">📋 העתקה</button>
+    <button class="secondary" onclick="downloadWord()">📄 שמירה כ־Word</button>
+    <button class="secondary" onclick="clearText()">🗑️ ניקוי</button>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div class="error" id="error"></div>
+
+  <div class="transcript-wrap">
+    <div id="transcript" contenteditable="true" spellcheck="false"></div>
+  </div>
+
+  <div class="hint">
+    <details>
+      <summary>💡 טיפים לשימוש</summary>
+      <div style="margin-top:8px">
+        • אפשר <b>לתקן את הטקסט ידנית</b> — פשוט ללחוץ עליו ולהקליד, גם תוך כדי האזנה.<br>
+        • הדף עובד הכי טוב ב<b>כרום (Chrome)</b> — גם במחשב וגם בטלפון.<br>
+        • כדי לתמלל <b>קול שמתנגן מהמחשב</b> (זום, סרטון): הדרך הפשוטה — להגביר רמקולים והמיקרופון יקלוט. דרך טובה יותר — להפעיל בווינדוס את "Stereo Mix" כמיקרופון (אפשר לבקש ממני הסבר).<br>
+        • נדרש חיבור לאינטרנט — זיהוי הדיבור נעשה על ידי שירות של גוגל.
+      </div>
+    </details>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const btn = document.getElementById('btnMain');
+const statusEl = document.getElementById('status');
+const errorEl = document.getElementById('error');
+const transcriptEl = document.getElementById('transcript');
+const toastEl = document.getElementById('toast');
+
+let rec = null;
+let listening = false;      // האם המשתמש רוצה שנקשיב (גם בין הפעלות מחדש)
+let finalText = '';         // הטקסט הסופי שהצטבר
+let startTime = null;
+let timerInt = null;
+
+if (!SR) {
+  errorEl.style.display = 'block';
+  errorEl.textContent = 'הדפדפן הזה לא תומך בזיהוי דיבור. יש לפתוח את הדף בדפדפן כרום (Chrome) או אדג׳ (Edge).';
+  btn.disabled = true;
+}
+
+function newRecognizer() {
+  const r = new SR();
+  r.lang = 'he-IL';
+  r.continuous = true;
+  r.interimResults = true;
+
+  r.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) {
+        finalText += t.trim() + ' ';
+      } else {
+        interim += t;
+      }
+    }
+    render(interim);
+  };
+
+  r.onend = () => {
+    // כרום עוצר מעצמו אחרי שקט — מפעילים שוב אוטומטית
+    if (listening) {
+      try { r.start(); } catch (_) { setTimeout(() => { if (listening) start(); }, 400); }
+    }
+  };
+
+  r.onerror = (e) => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return; // לא באמת שגיאה
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      stop();
+      showError('אין הרשאה למיקרופון. יש ללחוץ על סמל המנעול/המצלמה בשורת הכתובת ולאשר גישה למיקרופון.');
+    } else if (e.error === 'network') {
+      showError('בעיית רשת — זיהוי הדיבור דורש חיבור לאינטרנט. בודק שוב...');
+    }
+  };
+
+  return r;
+}
+
+function toggle() { listening ? stop() : start(); }
+
+function start() {
+  hideError();
+  if (!rec) rec = newRecognizer();
+  try { rec.start(); } catch (_) {}
+  listening = true;
+  btn.textContent = '⏹ עצור האזנה';
+  btn.classList.add('listening');
+  statusEl.classList.add('rec');
+  startTime = Date.now();
+  timerInt = setInterval(updateTimer, 1000);
+  updateTimer();
+}
+
+function stop() {
+  listening = false;
+  if (rec) { try { rec.stop(); } catch (_) {} }
+  btn.textContent = '▶ התחל האזנה';
+  btn.classList.remove('listening');
+  statusEl.classList.remove('rec');
+  clearInterval(timerInt);
+  statusEl.textContent = 'ההאזנה הופסקה';
+  render('');
+}
+
+function updateTimer() {
+  const s = Math.floor((Date.now() - startTime) / 1000);
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  statusEl.textContent = '🔴 מאזין... ' + mm + ':' + ss;
+}
+
+function render(interim) {
+  // אם המשתמש ערך ידנית את הטקסט — מכבדים את העריכה שלו
+  const manual = transcriptEl.getAttribute('data-manual') === '1';
+  if (manual) {
+    finalText = getPlainText().replace(/\s*$/, ' ');
+    transcriptEl.removeAttribute('data-manual');
+  }
+  transcriptEl.innerHTML = '';
+  transcriptEl.appendChild(document.createTextNode(finalText));
+  if (interim) {
+    const span = document.createElement('span');
+    span.className = 'interim';
+    span.textContent = interim;
+    transcriptEl.appendChild(span);
+  }
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+transcriptEl.addEventListener('input', () => {
+  transcriptEl.setAttribute('data-manual', '1');
+});
+
+function getPlainText() {
+  // בלי הטקסט האפור הזמני
+  const clone = transcriptEl.cloneNode(true);
+  clone.querySelectorAll('.interim').forEach(el => el.remove());
+  return clone.innerText.trim();
+}
+
+function copyText() {
+  const text = getPlainText();
+  if (!text) { showToast('אין עדיין טקסט להעתקה'); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(
+      () => showToast('✓ הטקסט הועתק'),
+      () => fallbackCopy(text)
+    );
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  showToast('✓ הטקסט הועתק');
+}
+
+function downloadWord() {
+  const text = getPlainText();
+  if (!text) { showToast('אין עדיין טקסט לשמירה'); return; }
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('he-IL');
+  const paragraphs = text.split(/\n+/).map(p =>
+    '<p dir="rtl" style="direction:rtl;text-align:right;font-size:12pt;line-height:1.6">' +
+    p.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p>'
+  ).join('');
+  const html =
+    '<html xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl"><head><meta charset="utf-8">' +
+    '<title>תמלול</title></head><body dir="rtl" style="font-family:David,Arial;">' +
+    '<h2 dir="rtl" style="direction:rtl;text-align:right">תמלול — ' + dateStr + '</h2>' +
+    paragraphs + '</body></html>';
+  const blob = new Blob(['﻿' + html], { type: 'application/msword' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'תמלול ' + now.toISOString().slice(0,10) + '.doc';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('✓ הקובץ נשמר בהורדות');
+}
+
+function clearText() {
+  if (getPlainText() && !confirm('למחוק את כל התמלול?')) return;
+  finalText = '';
+  transcriptEl.innerHTML = '';
+}
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
+
+function showError(msg) {
+  errorEl.style.display = 'block';
+  errorEl.textContent = msg;
+}
+function hideError() { errorEl.style.display = 'none'; }
+
+// אזהרה לפני סגירת הדף אם יש טקסט שלא נשמר
+window.addEventListener('beforeunload', (e) => {
+  if (listening || getPlainText()) { e.preventDefault(); e.returnValue = ''; }
+});
+</script>
+</body>
+</html>
